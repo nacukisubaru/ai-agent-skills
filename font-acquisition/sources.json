@@ -1,0 +1,50 @@
+{
+  "api": [
+    {
+      "name": "Google Fonts",
+      "kind": "css2",
+      "url": "https://fonts.googleapis.com/css2",
+      "notes": "Fetch CSS with a browser User-Agent; download woff2 from fonts.gstatic.com."
+    },
+    {
+      "name": "Fontsource",
+      "kind": "api",
+      "url": "https://api.fontsource.org/v1/fonts",
+      "notes": "Metadata + woff2 from cdn.jsdelivr.net/fontsource."
+    },
+    {
+      "name": "GitHub",
+      "kind": "api",
+      "url": "https://api.github.com/search/repositories",
+      "notes": "Search repositories, then the git tree for woff2/ttf/otf. GITHUB_TOKEN raises rate limits."
+    }
+  ],
+  "mirrors": [
+    {
+      "name": "DaFont",
+      "url": "https://www.dafont.com/search.php",
+      "notes": "Search HTML contains //dl.dafont.com/dl/?f=<slug>; download is a zip."
+    },
+    {
+      "name": "1001Fonts",
+      "url": "https://www.1001fonts.com",
+      "notes": "Family page /<slug>-font.html contains /download/<slug>.zip or per-style TTF links."
+    },
+    {
+      "name": "FFont",
+      "url": "https://www.ffonts.net/search/",
+      "notes": "Often behind Cloudflare (403). Skip; do not self-heal anti-bot pages."
+    }
+  ],
+  "policy": {
+    "apiFirst": true,
+    "mirrorsOnlyForFreeFonts": true,
+    "commercialFamilies": [
+        "TT Wellingtons",
+        "TT Interphases*",
+        "RoadRadio"
+    ],
+    "selfHealExitCode": 2,
+    "selfHealFile": "/tmp/failed_mirror.html"
+  }
+}

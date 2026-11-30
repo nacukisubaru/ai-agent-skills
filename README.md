@@ -14,6 +14,7 @@
 | `codebase-memory/` | порядок поиска по коду: граф → grep |
 | `feature-workflow/` | план фаз, папка задачи, definition of done |
 | `figma-layout/` | получение макета через локальный Figma MCP: JSON нод, стили, геометрия, PNG |
+| `font-acquisition/` | шрифты из Figma: Google Fonts / Fontsource / GitHub API, зеркала DaFont / 1001Fonts / FFont, self-heal, проверка метрик и @font-face |
 | `layout-from-mockup/` | внедрение макета (Figma MCP JSON, HTML, скриншоты): style-map, слепок, границы задачи, полная замена блока, CSS-изоляция, parity-тест |
 | `git-commits/` | разбиение на коммиты, сообщения, пуш |
 | `manual-testing/` | ручной сценарий проверки бэкенда |
