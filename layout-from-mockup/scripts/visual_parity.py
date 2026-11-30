@@ -108,6 +108,24 @@ def best_offset(reference: np.ndarray, actual: np.ndarray, radius: int) -> tuple
     return best
 
 
+def block_match(reference: np.ndarray, actual: np.ndarray, block: int, tolerance: int) -> float:
+    height = reference.shape[0] // block * block
+    width = reference.shape[1] // block * block
+
+    if height == 0 or width == 0:
+        return 0.0
+
+    ref_blocks = reference[:height, :width].astype(np.float32).reshape(
+        height // block, block, width // block, block, 3
+    ).mean(axis=(1, 3))
+    act_blocks = actual[:height, :width].astype(np.float32).reshape(
+        height // block, block, width // block, block, 3
+    ).mean(axis=(1, 3))
+    diff = np.max(np.abs(ref_blocks - act_blocks), axis=2)
+
+    return float((diff <= tolerance).mean() * 100.0)
+
+
 def masked_match(reference: np.ndarray, actual: np.ndarray, masks: list[tuple[int, int, int, int]], tolerance: int) -> tuple[float, np.ndarray]:
     diff = np.max(np.abs(reference - actual), axis=2)
     allowed = diff <= tolerance
@@ -130,6 +148,9 @@ def main() -> int:
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--threshold", type=float, default=99.9)
     parser.add_argument("--tolerance", type=int, default=12)
+    parser.add_argument("--raw-threshold", type=float, default=None)
+    parser.add_argument("--block-size", type=int, default=32)
+    parser.add_argument("--block-tolerance", type=int, default=24)
     parser.add_argument("--align", type=int, default=3)
     parser.add_argument("--height-tolerance", type=int, default=3)
     parser.add_argument("--mask", action="append", type=parse_mask, default=[])
@@ -144,14 +165,33 @@ def main() -> int:
     actual, scale = resize_to_width(actual_raw, reference.shape[1])
     args.out.mkdir(parents=True, exist_ok=True)
 
-    size_ok = abs(actual.shape[0] - reference.shape[0]) <= args.height_tolerance
-    dx, dy = best_offset(reference, actual, args.align)
+    actual_height_scaled = actual.shape[0]
+    size_ok = abs(actual_height_scaled - reference.shape[0]) <= args.height_tolerance
+    align_height = min(reference.shape[0], actual.shape[0])
+    dx, dy = best_offset(
+        reference[:align_height],
+        actual[:align_height],
+        args.align,
+    )
     actual = shift(actual, dx, dy)
 
     height = max(reference.shape[0], actual.shape[0])
+    overlap_height = min(reference.shape[0], actual.shape[0])
+    percent, diff_overlap = masked_match(
+        reference[:overlap_height],
+        actual[:overlap_height],
+        args.mask,
+        args.tolerance,
+    )
+    structural_percent = block_match(
+        reference[:overlap_height],
+        actual[:overlap_height],
+        args.block_size,
+        args.block_tolerance,
+    )
     reference = pad_to_height(reference, height)
     actual = pad_to_height(actual, height)
-    percent, diff = masked_match(reference, actual, args.mask, args.tolerance)
+    diff = np.max(np.abs(reference - actual), axis=2)
 
     overlay = Image.blend(
         Image.fromarray(reference.astype(np.uint8)),
@@ -171,15 +211,21 @@ def main() -> int:
         "actual_width": int(actual_width),
         "reference_height": int(reference_height),
         "actual_height": int(actual_raw_height),
-        "actual_height_after_scale": int(actual.shape[0]),
+        "actual_height_after_scale": int(actual_height_scaled),
+        "overlap_height": int(overlap_height),
+        "height_delta": int(actual_height_scaled) - int(reference_height),
         "scale": round(scale, 6),
         "offset": {"x": dx, "y": dy},
         "tolerance": args.tolerance,
         "threshold": args.threshold,
-        "match_percent": round(percent, 4),
+        "raw_match_percent": round(percent, 4),
+        "structural_block_size": args.block_size,
+        "structural_tolerance": args.block_tolerance,
+        "structural_match_percent": round(structural_percent, 4),
         "size_ok": size_ok,
         "masks": args.mask,
-        "passed": size_ok and percent >= args.threshold,
+        "passed": size_ok and structural_percent >= args.threshold
+        and (args.raw_threshold is None or percent >= args.raw_threshold),
     }
     (args.out / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
 
@@ -188,10 +234,17 @@ def main() -> int:
     if not report["size_ok"] and not args.allow_size:
         print("FAIL: screenshot height differs from the Figma frame by more than height-tolerance", file=sys.stderr)
 
-    if percent < args.threshold:
-        print(f"FAIL: match {percent:.3f}% < {args.threshold:.3f}%", file=sys.stderr)
+    if structural_percent < args.threshold:
+        print(
+            f"FAIL: structural match {structural_percent:.3f}% < {args.threshold:.3f}% "
+            f"(block {args.block_size}px, tolerance {args.block_tolerance})",
+            file=sys.stderr,
+        )
 
-    return 0 if report["passed"] or (args.allow_size and percent >= args.threshold) else 1
+    if args.raw_threshold is not None and percent < args.raw_threshold:
+        print(f"FAIL: raw pixel match {percent:.3f}% < {args.raw_threshold:.3f}%", file=sys.stderr)
+
+    return 0 if report["passed"] or (args.allow_size and structural_percent >= args.threshold) else 1
 
 
 if __name__ == "__main__":

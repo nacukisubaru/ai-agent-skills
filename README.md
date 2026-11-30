@@ -15,7 +15,7 @@
 | `feature-workflow/` | план фаз, папка задачи, definition of done |
 | `figma-layout/` | получение макета через локальный Figma MCP: JSON нод, стили, геометрия, PNG-экспорт в файл для visual overlay |
 | `font-acquisition/` | шрифты из Figma: Google Fonts / Fontsource / GitHub API, зеркала DaFont / 1001Fonts / FFont, self-heal, проверка метрик и @font-face |
-| `layout-from-mockup/` | внедрение макета (Figma MCP JSON, HTML, скриншоты): style-map, слепок, границы задачи, полная замена блока, CSS-изоляция, visual overlay screenshot vs Figma PNG 99.9%, parity-тест |
+| `layout-from-mockup/` | внедрение макета (Figma MCP JSON, HTML, скриншоты): style-map, слепок, границы задачи, полная замена блока, CSS-изоляция, visual overlay screenshot vs Figma PNG (structural 99.9%), parity-тест |
 | `git-commits/` | разбиение на коммиты, сообщения, пуш |
 | `manual-testing/` | ручной сценарий проверки бэкенда |
 | `merge-request/` | пуш ветки и MR в `dev` с саммари изменений |
