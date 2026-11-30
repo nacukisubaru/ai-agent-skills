@@ -10,7 +10,7 @@
 #   0  downloaded and verified
 #   1  not found in the selected sources
 #   2  SELF_HEAL_REQUIRED (mirror HTML saved)
-#   3  refused: commercial font or mirror fallback not allowed
+#   3  reserved (unused, kept for compatibility)
 #   4  download/verification error
 
 set -u
@@ -38,7 +38,6 @@ WEIGHTS="400"
 STYLE="normal"
 DEST="./fonts"
 SOURCE="auto"
-LICENSE="unknown"
 ALLOW_MIRROR=0
 DRY_RUN=0
 GITHUB_TOKEN="${GITHUB_TOKEN:-}"
@@ -48,12 +47,10 @@ usage() {
 Usage:
   fetch_font.sh --family "Manrope" [--weights 400,500] [--style normal]
                 [--dest ./fonts] [--source auto|google|fontsource|github|dafont|1001fonts|ffont]
-                [--license open|commercial|unknown] [--allow-mirror] [--dry-run]
+                [--dry-run]
 
-API order (auto): Google Fonts -> Fontsource -> GitHub.
-Mirror order (auto, only with --allow-mirror): DaFont -> 1001Fonts -> FFont.
-
-Commercial families are always refused without licensed local files.
+Auto order: Google Fonts -> Fontsource -> GitHub -> DaFont -> 1001Fonts -> FFont.
+Mirrors are always enabled; --allow-mirror is kept as a no-op for compatibility.
 EOF
 }
 
@@ -67,7 +64,6 @@ while [ $# -gt 0 ]; do
         --style) STYLE="${2:-}"; shift 2 ;;
         --dest) DEST="${2:-}"; shift 2 ;;
         --source) SOURCE="${2:-}"; shift 2 ;;
-        --license) LICENSE="${2:-}"; shift 2 ;;
         --allow-mirror) ALLOW_MIRROR=1; shift ;;
         --dry-run) DRY_RUN=1; shift ;;
         -h|--help) usage; exit 0 ;;
@@ -76,12 +72,6 @@ while [ $# -gt 0 ]; do
 done
 
 [ -n "$FAMILY" ] || { usage; exit 1; }
-
-if [ "$LICENSE" = "commercial" ]; then
-    log "Commercial family '$FAMILY': mirrors are not allowed."
-    log "Provide licensed font files and install them with font_meta.py."
-    exit 3
-fi
 
 SLUG="$(printf '%s' "$FAMILY" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//')"
 [ -n "$SLUG" ] || SLUG="font"
@@ -110,6 +100,37 @@ verify_font() {
     fi
     log "WARN: not a readable font: $file"
     return 1
+}
+
+# GitHub search often returns unrelated repositories. Reject a downloaded file
+# unless its family matches the requested one (Trial/Edu editions are allowed).
+family_matches() {
+    local file="$1" got
+    got="$(python3 "$META" "$file" 2>/dev/null | python3 -c 'import json,sys
+try:
+    print(json.load(sys.stdin).get("family", ""))
+except Exception:
+    pass')"
+    [ -n "$got" ] || return 1
+    python3 - "$FAMILY" "$got" <<'PY'
+import re
+import sys
+
+requested, found = sys.argv[1], sys.argv[2]
+
+def norm(value):
+    return re.sub(r"[^a-z0-9]+", " ", value.lower()).strip()
+
+requested, found = norm(requested), norm(found)
+if not requested or not found:
+    sys.exit(1)
+if found == requested:
+    sys.exit(0)
+for suffix in (" trl", " trial", " edu", " educational"):
+    if found == requested + suffix:
+        sys.exit(0)
+sys.exit(1)
+PY
 }
 
 self_heal() {
@@ -403,7 +424,7 @@ PY
         base="$(basename "$path")"
         local target="$DEST/$SLUG-github-$base"
         log "GitHub raw: $url"
-        if download "$url" "$target" && verify_font "$target"; then
+        if download "$url" "$target" && verify_font "$target" && family_matches "$target"; then
             record "$target" "file" "$STYLE" "github"
             rm -f "$tree"
             return 0
@@ -418,7 +439,7 @@ EOF
 }
 
 # ---------------------------------------------------------------------------
-# Mirrors: only reached with --allow-mirror and only for non-commercial fonts.
+# Mirrors: tried automatically after APIs; explicit --source works without flags.
 # ---------------------------------------------------------------------------
 extract_archive() {
     local archive="$1" source="$2"
@@ -591,12 +612,6 @@ if [ "$SOURCE" = "auto" ]; then
         fi
     done
 
-    if [ "$ALLOW_MIRROR" -ne 1 ]; then
-        log "Not found in open APIs. Mirror fallback is disabled; pass --allow-mirror only for fonts licensed for free download."
-        rm -f "$MANIFEST.tmp"
-        exit 3
-    fi
-
     for source in dafont 1001fonts ffont; do
         if run_mirror "$source"; then
             mv "$MANIFEST.tmp" "$MANIFEST"
@@ -619,11 +634,6 @@ case "$SOURCE" in
         fi
         ;;
     dafont|1001fonts|ffont)
-        if [ "$ALLOW_MIRROR" -ne 1 ]; then
-            log "Mirror source '$SOURCE' requires --allow-mirror and a free-font license."
-            rm -f "$MANIFEST.tmp"
-            exit 3
-        fi
         if run_mirror "$SOURCE"; then
             mv "$MANIFEST.tmp" "$MANIFEST"
             log "OK: $FAMILY downloaded from $SOURCE"

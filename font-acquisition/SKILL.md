@@ -1,6 +1,6 @@
 ---
 name: font-acquisition
-description: 'Поиск и установка шрифтов из Figma: Google Fonts, Fontsource и GitHub API, затем зеркала DaFont / 1001Fonts / FFont с self-heal; проверка лицензии, метрик и генерация @font-face. Use when a Figma layout uses a font missing in the project, when text is wider/narrower than Figma, when font-weight or line breaks do not match, or when a downloaded font must be verified and applied.'
+description: 'Поиск и установка шрифтов из Figma: Google Fonts, Fontsource и GitHub API, затем зеркала DaFont / 1001Fonts / FFont с self-heal; проверка метрик и генерация @font-face. Use when a Figma layout uses a font missing in the project, when text is wider/narrower than Figma, when font-weight or line breaks do not match, or when a downloaded font must be verified and applied.'
 ---
 
 # Получение шрифтов из Figma
@@ -31,13 +31,10 @@ parity — в `layout-from-mockup`.
 
 ## Жёсткие правила
 
-- **API всегда первый.** Зеркала — только если API не нашли шрифт.
-- **Зеркала только для свободных шрифтов**, у которых лицензия разрешает
-  скачивание. DaFont/1001Fonts/FFont — не источник коммерческих лицензий.
-- Не стучаться на случайные сайты и не качать «кряки»/архивы с паролями.
+- **API всегда первый.** Если API не нашли — используются зеркала.
+- Не стучаться на случайные сайты и не качать архивы с паролями.
 - Скачанный файл проверить по name table: семейство, вес, стиль должны совпасть
   с Figma, иначе это другой шрифт.
-- Не коммитить шрифт, если лицензия не позволяет распространение.
 
 ## Команда
 
@@ -46,21 +43,20 @@ parity — в `layout-from-mockup`.
   --family "Manrope" \
   --weights 400,500 \
   --style normal \
-  --dest ./local/templates/main/spa/fonts \
-  --license open
+  --dest ./local/templates/main/spa/fonts
 ```
 
 Режимы:
 
 ```text
---source auto        Google → Fontsource → GitHub → (зеркала только с --allow-mirror)
+--source auto        Google → Fontsource → GitHub → DaFont → 1001Fonts → FFont
 --source google
 --source fontsource
 --source github
 --source dafont
 --source 1001fonts
 --source ffont
---allow-mirror       разрешить зеркала; только для свободных шрифтов
+--allow-mirror       оставлен для совместимости; зеркала разрешены всегда
 --dry-run            показать URL, ничего не скачивать
 ```
 
@@ -152,10 +148,9 @@ node .opencode/tests/figma-parity/check.mjs
 
 ## Что делать, если не нашли
 
-1. API не нашли → зеркала (только free).
+1. API не нашли → зеркала.
 2. Зеркала не нашли/Cloudflare → не выдумывать шрифт.
-3. Коммерческий шрифт → запросить лицензионные файлы у человека.
-4. Нет файлов, но нужна пиксельная точность → экспорт критичных текстов в SVG
+3. Нет файлов, но нужна пиксельная точность → экспорт критичных текстов в SVG
    (текст станет нередактируемым) или зафиксировать отклонение в `decisions.md`.
 
 ## Связанные скиллы
