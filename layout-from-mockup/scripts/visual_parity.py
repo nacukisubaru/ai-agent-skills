@@ -150,7 +150,7 @@ def main() -> int:
     parser.add_argument("--tolerance", type=int, default=12)
     parser.add_argument("--raw-threshold", type=float, default=None)
     parser.add_argument("--block-size", type=int, default=32)
-    parser.add_argument("--block-tolerance", type=int, default=24)
+    parser.add_argument("--block-tolerance", type=int, default=28)
     parser.add_argument("--align", type=int, default=3)
     parser.add_argument("--height-tolerance", type=int, default=3)
     parser.add_argument("--mask", action="append", type=parse_mask, default=[])
