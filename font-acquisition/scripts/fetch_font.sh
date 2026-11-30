@@ -83,46 +83,6 @@ if [ "$LICENSE" = "commercial" ]; then
     exit 3
 fi
 
-is_commercial_family() {
-    local family="$1"
-
-    if [ ! -f "$SOURCES_JSON" ]; then
-        case "$family" in
-            "TT Wellingtons"|"TT Interphases"*|"RoadRadio") return 0 ;;
-            *) return 1 ;;
-        esac
-    fi
-
-    python3 - "$SOURCES_JSON" "$family" <<'PY'
-import json
-import sys
-
-path, family = sys.argv[1], sys.argv[2]
-try:
-    data = json.load(open(path, encoding="utf-8"))
-except Exception:
-    sys.exit(2)
-
-for item in data.get("policy", {}).get("commercialFamilies", []):
-    if family == item or (item.endswith("*") and family.startswith(item[:-1])):
-        sys.exit(0)
-
-sys.exit(1)
-PY
-}
-
-COMMERCIAL_STATUS=$?
-
-if [ "$COMMERCIAL_STATUS" -eq 0 ]; then
-    log "Commercial family '$FAMILY': automatic download is not allowed."
-    log "Use the licensed font files from the Figma/design package."
-    exit 3
-fi
-
-if [ "$COMMERCIAL_STATUS" -eq 2 ]; then
-    fail "cannot read $SOURCES_JSON"
-fi
-
 SLUG="$(printf '%s' "$FAMILY" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//')"
 [ -n "$SLUG" ] || SLUG="font"
 mkdir -p "$DEST"

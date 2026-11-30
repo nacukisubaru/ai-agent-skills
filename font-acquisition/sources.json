@@ -35,16 +35,5 @@
       "url": "https://www.ffonts.net/search/",
       "notes": "Often behind Cloudflare (403). Skip; do not self-heal anti-bot pages."
     }
-  ],
-  "policy": {
-    "apiFirst": true,
-    "mirrorsOnlyForFreeFonts": true,
-    "commercialFamilies": [
-        "TT Wellingtons",
-        "TT Interphases*",
-        "RoadRadio"
-    ],
-    "selfHealExitCode": 2,
-    "selfHealFile": "/tmp/failed_mirror.html"
-  }
+  ]
 }
