@@ -1,6 +1,6 @@
 ---
 name: layout-from-mockup
-description: 'Внедрение готового макета в проект (Figma, HTML/ZIP, скриншоты): слепок в папке задачи, границы поверхности, полная замена блока без старых стилей, CSS-изоляция и parity-тест. Use when the user shares a Figma link, ready HTML/ZIP or screenshots and asks to implement or rework a page, block or component, when a task says «сверстать», «переверстать», «редизайн», «по макету», or when old styles are mixed into a new layout.'
+description: 'Внедрение готового макета в проект (Figma через MCP, HTML/ZIP, скриншоты): style-map из JSON, слепок в папке задачи, границы поверхности, полная замена блока без старых стилей, CSS-изоляция и parity-тест. Use when the user shares a Figma link, ready HTML/ZIP or screenshots and asks to implement or rework a page, block or component, when a task says «сверстать», «переверстать», «редизайн», «по макету», or when old styles are mixed into a new layout.'
 ---
 
 # Вёрстка по макету и внедрение в проект
@@ -22,23 +22,41 @@ description: 'Внедрение готового макета в проект (
 
 ## 1. Источник макета
 
-- **Figma** — сначала `figma-layout`: получить узлы, геометрию, шрифты, PNG.
-- **Готовый HTML/ZIP** — сразу использовать как эталон, API Figma не нужен.
+- **Figma** — только через `figma-layout` (MCP, Figma Desktop). Получить
+  `source/figma/<node>.json`, `styles.json` и PNG-рендеры секций. Слепок
+  строится **из значений JSON**, а не по картинке.
+- **Готовый HTML/ZIP** — сразу использовать как эталон, Figma не нужен.
 - **Скриншоты/PDF** — разобрать геометрию и стили, зафиксировать допущения.
 
-Слепок хранить в папке задачи:
+Слепок и исходные данные хранить в папке задачи:
 
 ```text
-.opencode/tasks/<slug>/mockup/
-  index.html
-  mobile.html
-  mockup.css
-  assets/
+.opencode/tasks/<slug>/
+  source/figma/
+    <node-id>.json      # сырой JSON ноды из MCP
+    styles.json         # get_styles
+    style-map.json      # значения Figma → CSS, по блокам
+    <section>.png       # рендер для визуальной сверки
+  mockup/
+    index.html
+    mobile.html
+    mockup.css
+    assets/
 ```
+
+`style-map.json` — обязательный промежуточный файл. В нём для каждого блока
+записаны значения из JSON: `font-family`, `font-size`, `font-weight`,
+`line-height`, `letter-spacing`, `text-align`, `padding`, `gap`, `width`,
+`height`, `border-radius`, `background`, `color`, `box-shadow`. Если значение
+взято не из JSON, а подобрано, это явно помечается и согласуется с человеком.
 
 Для готового HTML — положить его в `mockup/` и не менять после согласования.
 Слепок становится эталоном приёмки. Если макет неполный — зафиксировать пробелы
 в `decisions.md`, а не додумывать молча.
+
+**Запрещённые источники стилей:** PNG-рендер, старый живой сайт, старый
+`static/dist/style.css`, «похожая» страница из другого проекта. Они годятся
+только для визуальной проверки, но не для значений.
 
 ## 2. Границы задачи
 
@@ -118,11 +136,13 @@ local/templates/<template>/<feature>/
 
 ## 6. Проверка
 
-Обязательный parity-тест с `mockup/`:
+Обязательный parity-тест с `source/figma/style-map.json`:
 
 - ширины 390 / 768 / 1366 / 1536;
 - сравнение ключевых блоков по bounding box с допуском;
-- сравнение computed styles: `font-family`, размер, вес, цвет, отступы;
+- сравнение computed styles с `style-map.json`: `font-family`, `font-size`,
+  `font-weight`, `line-height`, `letter-spacing`, `text-align`, `color`,
+  `background`, `padding`, `gap`, `border-radius`, `box-shadow`;
 - отсутствие горизонтального скролла и JS-ошибок;
 - проверка, что на целевой поверхности нет старых классов/шаблонов;
 - скриншоты для человека в `.opencode/playwright-mcp/`;
@@ -130,7 +150,8 @@ local/templates/<template>/<feature>/
 - другие страницы, использующие общие компоненты, не сломаны.
 
 Если расхождение — исправлять реализацию, а не подгонять слепок. Менять
-`mockup/` можно только по явному согласованию с человеком.
+`style-map.json` или `mockup/` можно только по явному согласованию с человеком
+и только если ошибка в самих данных Figma, а не в вёрстке.
 
 ## 7. Definition of Done
 
@@ -144,6 +165,13 @@ local/templates/<template>/<feature>/
 
 ## 8. Типичные ошибки
 
+- «Собрать слепок по PNG, а потом сравнивать с ним вёрстку» — PNG не содержит
+  `font-weight`, `line-height`, auto-layout и точных отступов. Слепок только из
+  JSON.
+- «Подобрать значения по старому сайту» — старый сайт это другой дизайн;
+  совпадёт с ним, а не с Figma.
+- «Решить, что MCP отдаёт не всё» — сначала проверить `get_node_info` и
+  `live`-поля; если поля нет, у ноды нет свойства.
 - «Переиспользовать старый блок, потому что в нём уже есть вывод данных» —
   данные можно переиспользовать, интерфейс нельзя.
 - «Вставить готовый HTML в старый шаблон и добавить новые стили сверху» — старые

@@ -13,8 +13,8 @@
 | `code-review/` | обязательное ревью диффа перед коммитом |
 | `codebase-memory/` | порядок поиска по коду: граф → grep |
 | `feature-workflow/` | план фаз, папка задачи, definition of done |
-| `figma-layout/` | получение макета через Figma REST API: узлы, геометрия, PNG |
-| `layout-from-mockup/` | внедрение макета (Figma, HTML, скриншоты): слепок, границы задачи, полная замена блока, CSS-изоляция, parity-тест |
+| `figma-layout/` | получение макета через локальный Figma MCP: JSON нод, стили, геометрия, PNG |
+| `layout-from-mockup/` | внедрение макета (Figma MCP JSON, HTML, скриншоты): style-map, слепок, границы задачи, полная замена блока, CSS-изоляция, parity-тест |
 | `git-commits/` | разбиение на коммиты, сообщения, пуш |
 | `manual-testing/` | ручной сценарий проверки бэкенда |
 | `merge-request/` | пуш ветки и MR в `dev` с саммари изменений |
@@ -129,8 +129,10 @@ cp ~/.config/opencode/skills/templates/project-rules.example.md .opencode/projec
 3. Нужной переменной нет → **спросить у пользователя**. Не подбирать, не заводить
    пользователя, не вставлять доступы в код, скриншоты и отчёты.
 
-Токены внешних API — там же: `FIGMA_TOKEN` в `.opencode/.env.local`, в скилле
-`figma-layout` только имя переменной.
+Figma работает без токенов: локальный MCP читает открытый Figma Desktop через
+плагин и WebSocket (`ws://localhost:3055`, канал `opencode`). Адрес брокера и
+путь к плагину — в `.opencode/project-config.md` проекта; в скилле
+`figma-layout` только процедура, без доступов.
 
 Вход на платформу — отдельный скилл: для Bitrix это `bitrix-login`. Для другой
 платформы добавляется свой скилл, а `project-config.md` указывает, какой именно.

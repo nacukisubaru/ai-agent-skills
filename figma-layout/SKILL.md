@@ -1,79 +1,186 @@
 ---
 name: figma-layout
-description: 'Fetching and implementing Figma layouts through the REST API: node URLs, token, JSON structure, PNG render, mapping to existing components. Use when the user shares a Figma link and asks to implement or align a layout.'
+description: 'Чтение макета Figma через локальный MCP (Figma Desktop + скрытый плагин + WebSocket): JSON нод, точные стили, геометрия, экспорт PNG. Use when the user shares a Figma link and asks to implement, compare or align a layout, or when exact font, spacing, layout and colour values are needed.'
 ---
 
-# Figma layout
+# Figma layout через MCP
 
-## Вход
+Источник истины — JSON ноды из **запущенного Figma Desktop**. REST API, токены
+и `429 Rate limit` больше не используются.
 
-Ссылка вида:
+## Схема
+
+```
+OpenCode
+  ↕ MCP (stdio)
+figma MCP server (~/.local/bin/figma-mcp)
+  ↕ WebSocket ws://localhost:3055, канал opencode
+плагин Cursor MCP Plugin внутри Figma Desktop
+  ↕ figma.* API
+открытый файл макета в памяти Figma
+```
+
+Figma Desktop должна быть **открыта** с нужным файлом. Приложение можно свернуть,
+закрывать нельзя. Окно плагина скрыто, это нормально.
+
+## Проверка перед работой
+
+1. Брокер и плагин:
+
+```bash
+curl -s http://127.0.0.1:3055/status
+```
+
+Ожидается `{"ok":true,"channels":{"opencode":N}}`, где `N` ≥ 2: один клиент —
+MCP-сервер, остальные — Figma-плагин и другие сессии.
+
+2. Документ:
+
+```text
+get_document_info
+```
+
+Вернутся имя страницы, список фреймов и `currentPage`. Если инструментов `figma`
+нет в сессии:
+
+```bash
+opencode mcp list      # показать статус
+opencode reload        # перезагрузить конфиг и поднять MCP заново
+```
+
+`opencode reload` — штатное восстановление. **Не убивать MCP-процессы вручную**:
+OpenCode не перезапускает их сам, и в интерфейсе появляется
+`MCP server process exited`. Если после reload статус всё ещё `failed`, проверить
+`~/.local/share/opencode/log/opencode.log` и только потом перезапускать OpenCode.
+
+Если плагин не в канале — запустить `Plugins → Development → Cursor MCP Plugin`
+в Figma. Канал `opencode` подставляется автоматически; `join_channel` нужен только
+если сервер переподключился и канал потерян.
+
+## Вход: ссылка Figma
 
 ```
 https://www.figma.com/design/{FILE_KEY}/...?node-id={A}-{B}&...
 ```
 
-- `FILE_KEY` — сегмент после `/design/`.
-- `NODE_ID` — из `node-id`; в URL дефис, в API двоеточие (`7778:368394`).
+- `NODE_ID` — из `node-id`, дефис заменить на двоеточие: `222-7218` → `222:7218`.
+- `FILE_KEY` нужен только чтобы убедиться, что в Figma открыт тот же файл.
+  MCP читает активный файл, а не файл по ключу.
 
-## Токен
+## Инструменты
 
-Токен в скилле не хранится. Он лежит в `.opencode/.env.local` под именем
-`FIGMA_TOKEN` (файл в git не попадает, имена переменных — в `project-config.md`).
-В запросах передаётся заголовком `X-Figma-Token`.
+| Инструмент | Когда |
+|---|---|
+| `get_document_info` | проверить файл, страницу, верхнеуровневые фреймы |
+| `get_selection` | пользователь уже выделил нужный слой |
+| `read_my_design` | JSON всех выделенных нод |
+| `get_node_info` | **основной**: JSON одной ноды со всеми детьми |
+| `get_nodes_info` | пачка нод, если нужны несколько секций сразу |
+| `scan_text_nodes` | все тексты секции: содержимое, шрифт, размер |
+| `get_styles` | локальные цветовые и текстовые стили файла |
+| `export_node_as_image` | PNG-рендер ноды для визуальной сверки |
+| `set_focus` | показать ноду в Figma, если нужно уточнить у человека |
 
-```bash
-set -a; . .opencode/.env.local; set +a
-curl -s -H "X-Figma-Token: $FIGMA_TOKEN" ...
+`get_node_info` возвращает `JSON_REST_V1` без лишних обёрток. Для больших
+фреймов заказывать не всю страницу, а конкретную секцию: полный фрейм может
+быть больше мегабайта.
+
+### Что есть в JSON
+
+- `id`, `name`, `type`, `visible`, `opacity`;
+- `absoluteBoundingBox` — `x`, `y`, `width`, `height` в координатах страницы;
+- `layoutMode`, `layoutWrap`, `paddingTop/Right/Bottom/Left`, `itemSpacing`,
+  `counterAxisSpacing`, `primaryAxisAlignItems`, `counterAxisAlignItems`,
+  `layoutSizingHorizontal/Vertical`;
+- `constraints` — поведение при ресайзе;
+- `fills`, `strokes`, `effects`, `cornerRadius`, `rectangleCornerRadii`;
+- `characters` — текст;
+- `style` — `fontFamily`, `fontStyle`, `fontWeight`, `fontSize`,
+  `lineHeightPx`, `letterSpacing`, `textAlignHorizontal`;
+- `live` — свойства, которых нет в REST-экспорте: `fontName`, `fontSize`,
+  `lineHeight`, `lineHeightPx`, `letterSpacing`, `letterSpacingPx`,
+  `textAlignVertical`, `textCase`, `textDecoration`, `textAutoResize`,
+  `paragraphIndent`, `paragraphSpacing`;
+- `children` — вложенные ноды, включая `VECTOR`.
+
+Если поля нет — у ноды нет этого свойства, а не «MCP не умеет». Не додумывать
+значение, а проверить родителя или соседнюю ноду.
+
+## Как переносить значения в CSS
+
+- `layoutMode: HORIZONTAL` → `display:flex; flex-direction:row`;
+  `VERTICAL` → `column`.
+- `itemSpacing` → `gap`.
+- `paddingTop/Right/Bottom/Left` → `padding`.
+- `primaryAxisAlignItems`: `MIN` → `flex-start`, `CENTER` → `center`,
+  `MAX` → `flex-end`, `SPACE_BETWEEN` → `space-between`.
+- `counterAxisAlignItems` → `align-items`.
+- `layoutSizingHorizontal: HUG` → ширина по контенту; `FILL` → растянуть;
+  `FIXED` → ширина из `absoluteBoundingBox`.
+- `style.fontSize`, `style.fontWeight`, `style.lineHeightPx`,
+  `style.letterSpacing` — переносить как есть, в px.
+- `fills[].color` уже в hex. Градиенты — `gradientStops`.
+- `effects` — тени и blur; переносить в `box-shadow`/`filter`.
+- `constraints` — только для адаптива; на фиксированной ширине не нужны.
+
+Округлять значения «на глаз» нельзя. Если в макете `13.4934px`, в CSS ставится
+`13.4934px` или переменная с этим значением, а не «14px, потому что так проще».
+
+## Сохранение данных задачи
+
+```text
+.opencode/tasks/<slug>/source/figma/
+  <node-id>.json      # сырой get_node_info
+  styles.json         # get_styles
+  <section>.png       # export_node_as_image, scale 1–2
 ```
 
-Нет `FIGMA_TOKEN` в `.env.local` или API ответил `403` — **спросить у пользователя**
-новый токен и дописать его в `.env.local`. Не подбирать и не вставлять токен
-в скилл, скрипт или команду в отчёте.
+- JSON — эталон для parity-теста, PNG — только для глаз.
+- Не хранить дампы вне папки задачи и не коммитить гигабайты.
+- Токенов больше нет: не искать `FIGMA_TOKEN`, не просить его и не писать в
+  `.env.local`.
 
-## Запросы
+## Экспорт PNG
 
-Весь файл качать нельзя (`400 Request too large`). Только конкретная нода.
-
-1. Структура:
-
-```bash
-curl -s -H "X-Figma-Token: $TOKEN" \
-  "https://api.figma.com/v1/files/{FILE_KEY}/nodes?ids={NODE_ID}&geometry=paths" \
-  -o /tmp/figma-node.json
-```
-
-2. Рендер:
+`export_node_as_image` возвращает JSON с base64 в `content[0].data`. Сохранить и
+декодировать:
 
 ```bash
-curl -s -H "X-Figma-Token: $TOKEN" \
-  "https://api.figma.com/v1/images/{FILE_KEY}?ids={NODE_ID}&format=png&scale=2" \
-  -o /tmp/figma-img.json
-# взять images.NODE_ID и скачать PNG
+# ответ инструмента положить в /tmp/node-export.json
+python3 - <<'PY'
+import base64, json
+data = json.load(open('/tmp/node-export.json'))
+open('render.png', 'wb').write(base64.b64decode(data['content'][0]['data']))
+PY
 ```
 
-## Что разбирать
+Для секций хватает `scale: 1`; для сравнения мелкой типографики — `scale: 2`.
+SVG сейчас возвращает PNG, поэтому иконки разбирать по JSON (`VECTOR`) или
+экспортировать в PNG с увеличением.
 
-- `children` только с `visible`.
-- `absoluteBoundingBox` — размеры, отступы.
-- `style` у TEXT — шрифт, размер, вес, межстрочный.
-- `fills` — цвета; сопоставлять с токенами `main.css`.
-- `componentProperties` у INSTANCE — активные варианты.
-- Имена INSTANCE/VECTOR подсказывают иконки.
+## Если данных не хватает
 
-## Правила реализации
+Остановиться и написать, чего именно не хватает:
 
-Этот скилл только извлекает макет. Внедрение в проект — по скиллу
-`layout-from-mockup`.
+- нода не найдена — проверить ID и что открыт тот файл;
+- плагин не отвечает — проверить `/status`, перезапустить плагин;
+- инструмент `figma` пропал — перезапустить OpenCode;
+- нужен ассет, которого нет в JSON — экспортировать ноду PNG или запросить
+  исходник у человека.
 
-- Не подменять макет старыми компонентами и стилями: если задача требует
-  точного соответствия, старый интерфейс на целевой поверхности не используется.
-- Границы задачи определяет карточка, а не размер Figma-файла.
-- Стили компонента — в его `style.css`, не в общем `main.css`/`style.css`.
-- Дампы макета хранить в `/tmp`, в репозиторий не коммитить.
-- Если PNG не читается визуально — разбирать структуру JSON.
+Не заменять отсутствующие данные старым сайтом, скриншотом «на глаз» или
+значениями из другого макета.
+
+## Реализация
+
+Этот скилл только извлекает макет. Вёрстка и внедрение — по
+`layout-from-mockup`: слепок из значений, полная замена поверхности, parity по
+computed styles.
 
 ## Проверка
 
-Сверить результат с макетом в браузере через `ui-testing-playwright` и
-parity-тест из `layout-from-mockup`.
+- Сверить computed styles в браузере с JSON: шрифт, размер, вес, line-height,
+  letter-spacing, цвет, padding, gap, radius.
+- Проверить 390 / 768 / 1366 / 1536.
+- Скриншоты — в `.opencode/playwright-mcp/`.
+- Расхождение исправлять в коде, а не подгонять JSON или слепок.
