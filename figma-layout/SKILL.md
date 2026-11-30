@@ -1,12 +1,31 @@
 ---
 name: figma-layout
-description: 'Чтение макета Figma через локальный MCP (Figma Desktop + скрытый плагин + WebSocket): JSON нод, точные стили, геометрия, экспорт PNG. Use when the user shares a Figma link and asks to implement, compare or align a layout, or when exact font, spacing, layout and colour values are needed.'
+description: 'Чтение макета Figma через локальный MCP (Figma Desktop + скрытый плагин + WebSocket): JSON нод, точные стили, геометрия, экспорт PNG в файл для visual overlay. Use when the user shares a Figma link and asks to implement, compare or align a layout, or when exact font, spacing, layout and colour values are needed.'
 ---
 
 # Figma layout через MCP
 
 Источник истины — JSON ноды из **запущенного Figma Desktop**. REST API, токены
 и `429 Rate limit` больше не используются.
+
+## Нерушимые правила
+
+Это правила выше приоритета «похоже» и «так быстрее». Нарушение = задача не
+сделана, даже если сайт внешне нравится.
+
+1. **Значения берутся только из JSON MCP.** Не из PNG, не из скриншота, не из
+   старого сайта, не из «похожей» страницы и не из памяти модели.
+2. **Переносить как есть**: `font-family`, `font-size`, `font-weight`,
+   `line-height`, `letter-spacing`, `padding`, `gap`, `border-radius`, `fills`,
+   `strokes`, `effects`. Округлять и подбирать на глаз запрещено.
+3. **Запрещено менять `font-weight` ради компенсации шрифта.** Если метрики
+   локального файла расходятся с Figma больше чем на 2–3 %, остановиться,
+   записать расхождение и получить точный файл или SVG-экспорт текста.
+   Поднимать вес «чтобы выглядело как в макете» нельзя.
+4. **PNG-экспорт — только для визуальной накладки.** Он не является источником
+   размеров, отступов и весов.
+5. **Если данных нет — остановиться.** Не додумывать значение и не заменять его
+   старым сайтом или скриншотом.
 
 ## Схема
 
@@ -124,8 +143,10 @@ c.measureText('Апарт-отель «Бревис»').actualBoundingBoxRight; 
 
 Если ширина расходится больше чем на 2–3 %, это не CSS и не «недополучили JSON»,
 а другой файл шрифта. Варианты: получить точный файл из Figma, использовать
-экспорт текста в SVG для критичных заголовков или явно зафиксировать отклонение.
-Подгонять `font-weight`/`font-size` на глаз нельзя.
+экспорт текста в SVG для критичных заголовков или остановиться и согласовать
+отклонение с человеком. **Подгонять `font-weight`/`font-size` запрещено**:
+нельзя «компенсировать» шрифт более жирным весом, даже если визуально кажется
+ближе. Это отклонение от макета, а не исправление.
 
 ## Как переносить значения в CSS
 
@@ -163,21 +184,34 @@ c.measureText('Апарт-отель «Бревис»').actualBoundingBoxRight; 
 
 ## Экспорт PNG
 
-`export_node_as_image` возвращает JSON с base64 в `content[0].data`. Сохранить и
-декодировать:
+Для визуальной проверки нужен PNG-файл на диске. MCP-инструмент
+`export_node_as_image` отдаёт картинку в контекст модели, а не путь к файлу,
+поэтому для накладки использовать helper:
 
 ```bash
-# ответ инструмента положить в /tmp/node-export.json
-python3 - <<'PY'
-import base64, json
-data = json.load(open('/tmp/node-export.json'))
-open('render.png', 'wb').write(base64.b64decode(data['content'][0]['data']))
-PY
+node scripts/figma_export.mjs \
+  --node 254:8401 \
+  --out .opencode/tasks/<slug>/source/figma/254-8401.png \
+  --scale 1
 ```
+
+Скрипт подключается к тому же брокеру `ws://127.0.0.1:3055`, отправляет
+`export_node_as_image` и сохраняет base64 в файл. Канал по умолчанию —
+`opencode`; переопределяется `--channel`.
 
 Для секций хватает `scale: 1`; для сравнения мелкой типографики — `scale: 2`.
 SVG сейчас возвращает PNG, поэтому иконки разбирать по JSON (`VECTOR`) или
 экспортировать в PNG с увеличением.
+
+Проверка файла:
+
+```bash
+python3 - <<'PY'
+from PIL import Image
+im = Image.open('.opencode/tasks/<slug>/source/figma/254-8401.png')
+print(im.size, im.mode)
+PY
+```
 
 ## Если данных не хватает
 
@@ -195,13 +229,17 @@ SVG сейчас возвращает PNG, поэтому иконки разб�
 ## Реализация
 
 Этот скилл только извлекает макет. Вёрстка и внедрение — по
-`layout-from-mockup`: слепок из значений, полная замена поверхности, parity по
-computed styles.
+`layout-from-mockup`: значения из JSON, полная замена поверхности, визуальная
+накладка и parity по computed styles.
 
 ## Проверка
 
 - Сверить computed styles в браузере с JSON: шрифт, размер, вес, line-height,
   letter-spacing, цвет, padding, gap, radius.
 - Проверить 390 / 768 / 1366 / 1536.
-- Скриншоты — в `.opencode/playwright-mcp/`.
-- Расхождение исправлять в коде, а не подгонять JSON или слепок.
+- Сделать PNG-экспорт фрейма через `scripts/figma_export.mjs` и наложить его на
+  скриншот через `layout-from-mockup/scripts/visual_parity.py`.
+- Скриншоты и `overlay.png` / `diff.png` — в `.opencode/playwright-mcp/` или
+  папке задачи.
+- Расхождение исправлять в коде, а не подгонять JSON или слепок. Зелёный
+  parity-скрипт без накладки не считается проверкой.
