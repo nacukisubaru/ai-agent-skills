@@ -1,6 +1,6 @@
 ---
 name: trello-task
-description: 'Ставит задачу в Trello по текущему проекту: Inbox или Bugfix, label = текущая git-ветка, описание и чеклист из контекста чата, вложения. Use when the user says «поставь мне задачу», «создай задачу в Trello», «заведи карточку», «поставь в inbox», «поставь в багфикс», «сделай задачу из обсуждения».'
+description: 'Ставит задачу в Trello по текущему проекту: Inbox или Bugfix, спрашивает про новую или текущую ветку, label = выбранная ветка, описание и чеклист из контекста чата, вложения. Use when the user says «поставь мне задачу», «создай задачу в Trello», «заведи карточку», «поставь в inbox», «поставь в багфикс», «сделай задачу из обсуждения».'
 ---
 
 # Trello Task
@@ -41,7 +41,14 @@ description: 'Ставит задачу в Trello по текущему прое
    `.opencode/tasks/trello-<slug>/tz.md` и приложи. Можно приложить скриншот,
    спецификацию, макет. Не прикладывай `.env`, `project-config.md`, ключи и
    секреты — скрипт такие файлы отклонит.
-8. **Payload:** запиши
+8. **Спроси про ветку через диалог.** Это обязательный шаг перед созданием
+   карточки:
+   - «Текущая: `<label>` (Recommended)» — оставить как есть;
+   - «Создать новую ветку» — агент предложит `feature/<semantic-slug>` по ТЗ.
+   Если выбрана новая — создай ветку в текущем git checkout
+   (`git switch -c`), проверь, что имя свободно, и только потом создавай
+   карточку. Подробности — раздел «Ветка: текущая или новая».
+9. **Payload:** запиши
    `.opencode/tasks/trello-<slug>/payload.json`:
 
 ```json
@@ -64,8 +71,10 @@ description: 'Ставит задачу в Trello по текущему прое
 
 ```bash
 PROJECT_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+BRANCH="$(git -C "$PROJECT_ROOT" branch --show-current)"
 node ~/.config/opencode/skills/trello-task/scripts/create_card.mjs \
   --project-root "$PROJECT_ROOT" \
+  --branch "$BRANCH" \
   --input .opencode/tasks/trello-<slug>/payload.json
 ```
 
@@ -85,14 +94,74 @@ node .../create_card.mjs --project-root "$PWD" --input payload.json --dry-run
 Скрипт печатает JSON: `card.shortUrl`, `card.url`, `list`, `label`,
 `checklist`, `attachments`.
 
-## Label = текущая ветка
+## Ветка: текущая или новая
 
-- Скрипт берёт `git branch --show-current` из текущего checkout/worktree.
+Перед созданием карточки **обязательно** спроси пользователя через инструмент
+`question`:
+
+```json
+{
+  "questions": [{
+    "header": "Ветка для задачи",
+    "question": "Создать новую ветку или использовать текущую?",
+    "options": [
+      {
+        "label": "Текущая: feature/pererabotka-bloka-spa (Recommended)",
+        "description": "Оставить текущую ветку и поставить label на неё"
+      },
+      {
+        "label": "Новая: feature/fix-hotel-slider-arrows",
+        "description": "Создать ветку от текущей и поставить label на неё"
+      }
+    ]
+  }]
+}
+```
+
+- Текущую ветку и `label_name` возьми из `--print-project`.
+- В диалоге показывай `label_name`, а не временную `...-worktree`.
+- Если `question` недоступен (например, runtime-агент), задай тот же вопрос
+  текстом и дождись ответа. Без ответа карточку не создавай.
+- Пользователь может ввести своё имя ветки в свободном ответе. Считай его
+  именем ветки; если оно не похоже на `feature/...`, уточни одной фразой.
+
+### Если выбрана текущая
+
+- `BRANCH="$(git -C "$PROJECT_ROOT" branch --show-current)"`.
+- Передай `--branch "$BRANCH"` в скрипт.
+
+### Если выбрана новая
+
+1. Сгенерируй имя по ТЗ: `feature/<english-kebab-case>`, 2–5 слов, без
+   транслита заголовка. Пример: `feature/fix-hotel-slider-arrows`.
+2. Проверь, что ветки нет:
+
+```bash
+git -C "$PROJECT_ROOT" rev-parse --verify --quiet "refs/heads/$BRANCH"
+```
+
+Если имя занято — добавь `-2`, `-3` и т.д. или возьми имя из ответа
+пользователя.
+
+3. Создай ветку от текущей:
+
+```bash
+git -C "$PROJECT_ROOT" switch -c "$BRANCH"
+```
+
+4. Если `git switch` не удался (грязное дерево, конфликт, нет git) — **не
+   создавай карточку**. Покажи ошибку и предложи исправить.
+5. Передай `--branch "$BRANCH"` в скрипт.
+
+### Label
+
+- Скрипт ставит label, равный выбранной ветке.
 - Суффикс `-worktree` у временной ветки агента убирается: label — это
   постоянная `feature/<slug>`.
 - Если ветка detached, label будет `detached-<sha>`.
-- Если нужна другая ветка, передай `--branch <name>`.
 - Если label с таким именем нет на доске, скрипт создаст его (зелёный).
+- Для multi-repo проекта ветка создаётся в том checkout, где ты работаешь;
+  для другого репозитория задачу ставят отдельно.
 
 ## Проект и доступы
 
@@ -126,9 +195,12 @@ node .../create_card.mjs --project-root "$PWD" --input payload.json --dry-run
 - title: «Починить стрелки слайдера отелей»;
 - description: контекст + критерии;
 - checklist: 4 пункта с ширинами и реальной страницей;
-- label: текущая ветка;
+- диалог: «Текущая: feature/... (Recommended)» или «Создать новую ветку»;
+- если пользователь выбрал новую — `feature/fix-hotel-slider-arrows`,
+  `git switch -c`, затем карточка;
+- label: выбранная ветка;
 - запуск скрипта;
-- ответ: ссылка на карточку и список.
+- ответ: ссылка на карточку, список и ветка.
 
 ## Если что-то не так
 
