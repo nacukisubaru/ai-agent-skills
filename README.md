@@ -23,6 +23,7 @@
 | `pdf-instructions/` | PDF-инструкции со скриншотами, эталон в `example/` |
 | `skill-maintenance/` | как править скиллы: коммит → подтверждение → пуш → обновление глобальной копии |
 | `testing-report/` | отчёт для тестировщика: данные, общий и критические сценарии; PDF по просьбе |
+| `trello-task/` | постановка задачи в Trello: Inbox/Bugfix, label = текущая ветка, описание, чеклист и вложения из контекста чата |
 | `ui-testing-playwright/` | проверка интерфейса в браузере |
 | `AGENTS.md` | always-on правила для всех проектов — источник истины |
 | `templates/` | `env.example`, `project-config.example.md`, `project-rules.example.md` |
