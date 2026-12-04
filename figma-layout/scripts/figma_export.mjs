@@ -11,6 +11,7 @@
  *     [--channel opencode] [--broker ws://127.0.0.1:3055] [--timeout 60000]
  */
 
+import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
@@ -24,7 +25,11 @@ const nodeId = value('node');
 const out = value('out');
 const scale = Number(value('scale', '1'));
 const channel = value('channel', 'opencode');
-const broker = value('broker', 'ws://127.0.0.1:3055');
+const broker = value(
+    'broker',
+    process.env.FIGMA_BROKER_URL ??
+        (existsSync('/.dockerenv') ? 'ws://host.docker.internal:3055' : 'ws://127.0.0.1:3055')
+);
 const timeout = Number(value('timeout', '60000'));
 
 if (!nodeId || !out) {

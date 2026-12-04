@@ -42,6 +42,18 @@ figma MCP server (~/.local/bin/figma-mcp)
 Figma Desktop должна быть **открыта** с нужным файлом. Приложение можно свернуть,
 закрывать нельзя. Окно плагина скрыто, это нормально.
 
+### Работа из agent-контейнера
+
+Figma Desktop и WebSocket-брокер остаются на хосте. В agent-контейнере:
+
+- MCP-сервер `figma` запускается через `/opt/figma-mcp/run.sh`; обёртка держит
+  TCP-мост `127.0.0.1:3055` → `host.docker.internal:3055`, поэтому upstream
+  server продолжает ходить на `localhost`.
+- Проверка брокера: `curl -s http://host.docker.internal:3055/status`.
+- `figma_export.mjs` сам берёт `FIGMA_BROKER_URL`, а при наличии `/.dockerenv`
+  использует `ws://host.docker.internal:3055`; `--broker` можно задать явно.
+- Канал по умолчанию `opencode`; плагин в Figma Desktop должен быть в нём.
+
 ## Проверка перед работой
 
 1. Брокер и плагин:
