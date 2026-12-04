@@ -69,6 +69,30 @@ echo $ok ? 'OK user=' . (int)$USER->GetID() : 'FAIL: ' . $USER->LAST_ERROR;
 входит, снимает и удаляет файл. Ручной мост нужен только для `playwright-mcp`
 и разовых проверок.
 
+## Автоматический вход для preview
+
+Для headless-проверки preview, в том числе из agent-контейнера, используй
+`scripts/login.mjs`. Он создаёт временный мост в public, входит, проверяет
+админку, снимает скриншот и удаляет мост в `finally`:
+
+```bash
+node login.mjs \
+  --base-url http://host.docker.internal:8081 \
+  --env /repo/.opencode/.env.local \
+  --project-root /worktrees/<slug> \
+  --screenshot /tmp/admin.png
+```
+
+- В agent-контейнере основной checkout (`/repo`) только для чтения, worktree
+  (`/worktrees/<slug>`) — для записи. Поэтому `--env` бери из `/repo`,
+  а `--project-root` — из worktree.
+- Публичный корень определяется как `project/public` или `public`; если он
+  другой, передай `--public-path`.
+- Если Playwright не находится, задай `PLAYWRIGHT_MODULE=/opt/runner/node_modules`
+  (путь в agent-образе).
+- Скрипт не печатает логин и пароль; в ответе только URL, заголовок и признаки
+  админки.
+
 ## Особенности Bitrix, из-за которых вход не работает
 
 - **LOGIN ≠ EMAIL.** `$USER->Login()` принимает только `LOGIN`. В базе он часто
