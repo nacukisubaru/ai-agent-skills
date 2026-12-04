@@ -56,10 +56,16 @@ Figma Desktop и WebSocket-брокер остаются на хосте. В age
 
 ## Проверка перед работой
 
-1. Брокер и плагин:
+1. Брокер и плагин. На хосте:
 
 ```bash
 curl -s http://127.0.0.1:3055/status
+```
+
+В agent-контейнере:
+
+```bash
+curl -s http://host.docker.internal:3055/status
 ```
 
 Ожидается `{"ok":true,"channels":{"opencode":N}}`, где `N` ≥ 2: один клиент —
