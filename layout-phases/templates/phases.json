@@ -20,6 +20,7 @@
         "git diff --name-only stays inside the phase write set"
       ],
       "required_commands": [],
+      "kind": "mockup",
       "ui": true,
       "repos": [],
       "depends_on": []
