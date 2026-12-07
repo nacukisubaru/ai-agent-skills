@@ -63,6 +63,7 @@
 | Коммиты, пуш, переписывание дат | `git-commits` |
 | Пуш ветки и создание MR в `dev` | `merge-request` |
 | Правка самих скиллов: коммит → подтверждение → пуш → обновление глобального `~/.config/opencode/skills` | `skill-maintenance` |
+| Создание и редактирование скиллов: универсальный метод, проектные правила отдельно, анализ примеров без захардкоживания, структура и проверка | `skill-authoring` |
 | Поиск по коду, индексация | `codebase-memory` |
 | Вёрстка/внедрение по макету: Figma через MCP, готовый HTML/ZIP, скриншоты; полная замена блока без старых стилей, visual overlay screenshot vs Figma PNG | `layout-from-mockup` + `figma-layout` для Figma |
 | Визуальная приёмка вёрстки: итерации до совпадения с макетом, слепок и сайт, 4 ширины, `overlay.png`/`diff.png` | `feature-workflow` (3.1) + `layout-from-mockup` |
