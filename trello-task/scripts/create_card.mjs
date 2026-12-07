@@ -619,7 +619,7 @@ async function main() {
   }
   const checklist = readChecklist(args, input, projectRoot);
   const attachments = resolveAttachments(args, input, projectRoot);
-  const checklistName = project.config.trello?.checklist_name ?? "План";
+  const checklistName = project.config.trello?.requirements_checklist_name ?? "Требования";
 
   if (args.dryRun) {
     console.log(
