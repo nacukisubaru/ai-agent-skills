@@ -56,7 +56,29 @@ Runtime не придумывает фазы. Он берёт то, что plann
 Если макет неполный или данных не хватает — зафиксировать пробел в
 `decisions.md` и остановиться на этом месте. Не додумывать секцию.
 
+## 0.1. Режим источника
+
+До разбиения определи `design_source` на уровне `phases.json`:
+
+- `figma` — ссылка/JSON из Figma. Работает `figma-layout`, `figma_sections.mjs`,
+  `style-map.json`, PNG-экспорт секций.
+- `provided` — готовая папка/HTML/ZIP с кодом. **Figma MCP, style-map и
+  figma_sections не нужны.** Mockup-фаза — это импорт и нормализация готового
+  кода в `mockup/`; apply использует его как источник.
+- `screenshots` — только скриншоты/PDF. Мокап восстанавливается по ним;
+  PNG-эталон — из скриншота, а не из Figma.
+- `none` — маленькая UI-правка без макета. Mockup-фазы не нужны; runtime не
+  требует `mockup/index.html`.
+
+Если `design_source != "none"` и в плане есть UI-фазы, runtime отклоняет план
+без `kind: "mockup"`. Для `provided` это фаза импорта, а не пересборки.
+
 ## 1. Получить карту макета
+
+Ниже — путь для `design_source: "figma"`. Для `provided` не вызывай Figma MCP:
+инвентаризируй готовый HTML/ZIP/папку, сохрани её в `mockup/` и разбей по
+секциям кода. Для `screenshots` карта строится по изображениям, а PNG-эталон
+берётся из скриншота.
 
 1. Сохранить JSON ноды:
 
@@ -158,7 +180,8 @@ final acceptance
 
 ### 3.1. `phases.json`
 
-Для каждой фазы:
+В корне укажи `design_source` (`figma`/`provided`/`screenshots`/`none`). Для
+каждой фазы:
 
 ```json
 {

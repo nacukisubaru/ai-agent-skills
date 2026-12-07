@@ -3,6 +3,7 @@
   "summary": "{{one sentence}}",
   "acceptance": ["{{task acceptance criterion}}"],
   "has_migrations": false,
+  "design_source": "figma",
   "ui": true,
   "phases": [
     {
