@@ -1,0 +1,28 @@
+{
+  "slug": "{{english-kebab-case-by-tz}}",
+  "summary": "{{one sentence}}",
+  "acceptance": ["{{task acceptance criterion}}"],
+  "has_migrations": false,
+  "ui": true,
+  "phases": [
+    {
+      "n": 1,
+      "title": "{{visual region — what is included}}",
+      "goal": "{{what works after this phase}}",
+      "acceptance": [
+        "{{visual parity gate for this section}}",
+        "{{no old classes/templates on the surface}}"
+      ],
+      "files_hint": ["{{path allowed to change}}"],
+      "test_plan": [
+        "visual: {{section}} at 1536/1366/768/390",
+        "check.mjs: bbox and computed styles for {{selectors}}",
+        "git diff --name-only stays inside the phase write set"
+      ],
+      "required_commands": [],
+      "ui": true,
+      "repos": [],
+      "depends_on": []
+    }
+  ]
+}

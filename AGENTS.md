@@ -66,6 +66,7 @@
 | Создание и редактирование скиллов: универсальный метод, проектные правила отдельно, анализ примеров без захардкоживания, структура и проверка | `skill-authoring` |
 | Поиск по коду, индексация | `codebase-memory` |
 | Вёрстка/внедрение по макету: Figma через MCP, готовый HTML/ZIP, скриншоты; полная замена блока без старых стилей, visual overlay screenshot vs Figma PNG | `layout-from-mockup` + `figma-layout` для Figma |
+| Планирование вёрстки: разбить макет на визуальные фазы, per-phase границы и гейты, checklist-пункты | `layout-phases` |
 | Визуальная приёмка вёрстки: итерации до совпадения с макетом, слепок и сайт, 4 ширины, `overlay.png`/`diff.png` | `feature-workflow` (3.1) + `layout-from-mockup` |
 | Шрифт из Figma отсутствует в проекте или метрики не совпадают | `font-acquisition` |
 | PDF-инструкция со скриншотами (сначала разбор эталона `~/.config/opencode/skills/pdf-instructions/example/footer-links-admin-guide.pdf`) | `pdf-instructions` |
