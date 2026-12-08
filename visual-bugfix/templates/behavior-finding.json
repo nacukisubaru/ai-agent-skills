@@ -1,0 +1,49 @@
+{
+  "id": "VF-B01",
+  "kind": "behavior",
+  "frame": "<node-id-or-screenshot>",
+  "page": "/route",
+  "selector": "<css-selector>",
+  "reference": {
+    "type": "live|branch",
+    "source": "https://current-site.example/route | origin/main | origin/stage",
+    "ref": "origin/main",
+    "sha": "<commit-sha>",
+    "capture": "source/reference/<capture-id>"
+  },
+  "scenario": {
+    "trigger": "wheel down 1 tick | scroll to <selector> | hover | click | touch swipe | resize",
+    "preconditions": [
+      "<viewport>",
+      "<state/data>"
+    ],
+    "steps": [
+      "<step 1>",
+      "<step 2>"
+    ]
+  },
+  "observables": [
+    {
+      "name": "transform.scale",
+      "before": "1",
+      "after": "1.2",
+      "expected": "1.2",
+      "tolerance": "0.01"
+    },
+    {
+      "name": "window.scrollY",
+      "before": "0",
+      "after": "0",
+      "expected": "0",
+      "tolerance": "0"
+    }
+  ],
+  "status": "open|pass|fail",
+  "evidence": {
+    "measurements": "pass/artifacts/behavior/VF-B01/measurements.json",
+    "before": "pass/artifacts/behavior/VF-B01/before.png",
+    "after": "pass/artifacts/behavior/VF-B01/after.png",
+    "trace": "pass/artifacts/behavior/VF-B01/trace.zip",
+    "video": "pass/artifacts/behavior/VF-B01/video.webm"
+  }
+}

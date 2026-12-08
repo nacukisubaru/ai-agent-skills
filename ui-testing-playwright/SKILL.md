@@ -41,6 +41,55 @@ PHP-мост вместо формы входа (капча), вход по LOGI
 - Негативные кейсы: чужой пользователь не видит данные, неверные данные дают понятную ошибку.
 - Адаптив: мобильная ширина не ломает блок.
 
+## Поведение: scroll, scale, hover, анимации
+
+Визуальный скриншот не доказывает поведение. Если требование описывает
+изменение во времени/после действия/при смене состояния, проверяй его отдельным
+сценарием и измеряй observable до/после.
+
+Через MCP:
+
+- `browser_run_code_unsafe` — для `page.mouse.wheel`, `page.hover`,
+  `page.click`, `page.touchscreen`, `page.setViewportSize`;
+- `browser_evaluate` — для `getBoundingClientRect`, `getComputedStyle`,
+  `transform`, `scrollX/scrollY`, `scrollLeft`, `aria-*`, классов;
+- `browser_take_screenshot` — before/after;
+- `browser_console_messages` / `browser_network_requests` — ошибки.
+
+Общие правила:
+
+1. Зафиксируй viewport/device, URL и стабильность данных.
+2. Дождись `document.fonts.ready` и загрузки изображений; для behavior не
+   отключай анимацию.
+3. Сними before: bbox, computed styles, `transform`, `scrollX/Y`, активный
+   индекс, `aria-*`.
+4. Выполни триггер: scroll/wheel/hover/click/touch/resize.
+5. Сними after; для анимаций — в 0/250/500 мс.
+6. Сравни с reference/expected в пределах tolerance.
+7. Сохрани `measurements.json`, before/after screenshots, trace/video.
+
+Reference: если требование «как на текущем сайте» или «как было», сравнивай с
+live-сайтом или чистой веткой `main`/`stage` до правок, а не с текущей
+реализацией. Детали — скилл `visual-bugfix`, шаблоны
+`visual-bugfix/templates/reference-capture.md` и
+`visual-bugfix/templates/playwright-behavior.mjs`.
+
+Частые сценарии:
+
+- **scroll/pin/scale** — шагами скроллить, записывать `rect.top`, `position`,
+  `transform`/`scale`, `window.scrollY`; проверить пин и рост.
+- **hover** — `page.hover`, дождаться transition, снять
+  `transform`/`background-color`; увести курсор, проверить возврат.
+- **accordion** — клик, замеры `height`/`opacity` в 0/250/500 мс, duration и
+  отсутствие скачков.
+- **horizontal scroll / slider** — wheel/touch, записывать `scrollLeft`,
+  активный индекс, `window.scrollY`; проверить паузу вертикального скролла и
+  возобновление, обратное направление.
+- **resize** — `setViewportSize`, сравнить пропорции/размеры с reference.
+
+Если сценарий не воспроизводится или нет reference/состояния — это blocker или
+`OPEN_QUESTION`, а не «визуально похоже».
+
 ## Артефакты
 
 - Скриншоты ключевых состояний — в `.opencode/playwright-mcp`.
