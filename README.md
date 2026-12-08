@@ -17,6 +17,8 @@
 | `font-acquisition/` | шрифты из Figma: Google Fonts / Fontsource / GitHub API, зеркала DaFont / 1001Fonts / FFont, self-heal, проверка метрик и @font-face |
 | `layout-from-mockup/` | внедрение макета (Figma MCP JSON, HTML, скриншоты): style-map, слепок, границы задачи, полная замена блока, CSS-изоляция, visual overlay screenshot vs Figma PNG (structural 99.9%), parity-тест |
 | `layout-phases/` | разбиение Figma/HTML-макета на визуальные фазы: границы секций, зависимости, per-phase контракт, checklist-пункты и гейты |
+| `site-style-ui/` | UI без макета в стиле существующего сайта: аудит токенов/компонентов, бриф, минимальные правки, проверка 390/768/1366/1536 |
+| `visual-bugfix/` | аудит и точечное исправление существующей вёрстки по фреймам/скриншотам без переверстки: findings, approval, fix-батчи, parity/regression |
 | `git-commits/` | разбиение на коммиты, сообщения, пуш |
 | `manual-testing/` | ручной сценарий проверки бэкенда |
 | `merge-request/` | пуш ветки и MR в `dev` с саммари изменений |
